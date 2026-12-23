@@ -1,0 +1,44 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ProseLens: Audit input/ (Hybrid — Auto Fallback to Offline)",
+      "type": "shell",
+      "command": "${config:python.defaultInterpreterPath}",
+      "args": ["scripts/run_detector.py"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ProseLens: Audit input/ (100% Offline — Zero Network Calls)",
+      "type": "shell",
+      "command": "${config:python.defaultInterpreterPath}",
+      "args": ["scripts/run_detector.py", "--mode", "offline"],
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "ProseLens: Run Automated Test Suite",
+      "type": "shell",
+      "command": "${config:python.defaultInterpreterPath}",
+      "args": ["-m", "unittest", "discover", "-s", "tests", "-v"],
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

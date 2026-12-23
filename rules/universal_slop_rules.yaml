@@ -1,0 +1,406 @@
+# ==============================================================================
+# ProseLens — Universal AI-Slop & Editorial Forensics Ruleset (v1.0)
+# ==============================================================================
+# Domain-agnostic rules applicable to any English prose (books, essays,
+# Substack newsletters, articles, whitepapers, reports).
+#
+# Golden Rule: AI-slop is rarely about a single word—it is about density and
+# rhythm. Every rule defines a recommended cap per 1,000 words (`cap_per_1k`)
+# and a severity weight so long and short documents are scored fairly.
+# ==============================================================================
+
+ruleset_version: "1.0.0"
+ruleset_name: "ProseLens Universal Editorial Taxonomy"
+
+# --- Three-Bucket Scoring Thresholds (0-100 Risk Scale) ---
+# Used in Offline mode and as statistical priors in Hybrid mode.
+thresholds:
+  slop_risk_min: 52.0             # Risk >= 52 OR severe slop density => AI-Written Slop
+  proper_risk_min: 26.0           # Risk 26..51.9 with low/moderate slop => AI-Written Proper
+  slop_density_hard_trigger: 38.0 # Weighted slop hits per 1k words => AI-Written Slop (prevents 1-word false positives)
+  burstiness_cv_flat: 0.36        # Sentence-length CV below this indicates robotic uniformity
+  burstiness_cv_borderline: 0.44  # Mildly uniform cadence
+  para_cv_flat: 0.28              # Uniform paragraph lengths across a section
+  compression_ratio_high: 0.44    # Lower zlib ratio = MORE compressible = MORE predictable
+  mattr_low: 0.68                 # Moving-Average Type-Token Ratio below this = repetitive vocab
+  long_sentence_words: 35         # Readability flag threshold
+
+# --- Dimension Weights for Composite Risk Score (sum to 100) ---
+dimension_weights:
+  lexical_slop: 28                # Watchlist adverbs, banned verbs, abstract buzzwords
+  syntactic_crutches: 28          # Antithesis, participle tails, tricolons, preambles, Q&A
+  cadence_flatness: 18            # Sentence-length CV, adjacent delta, paragraph uniformity
+  predictability_proxy: 14        # Sliding-window zlib compression + word entropy
+  structural_tells: 12            # Em-dash spikes, bold-lead bullet stacks, staccato mic-drops
+
+# --- 20 Universal AI-Slop Patterns ---
+# match_type options:
+#   - "word_list"  : whole-word case-insensitive token match
+#   - "phrase_list": case-insensitive substring/phrase match (word-boundary padded)
+#   - "regex_list" : compiled Python regex patterns (re.IGNORECASE)
+#   - "structural" : computed programmatically by stylometry_engine.py
+
+patterns:
+  # ==================== 1. SYNTACTIC CRUTCHES ====================
+  - id: "S-01"
+    category: "Syntactic Crutches"
+    name: "Contrastive Negation ('Not X, but Y')"
+    severity: "High"
+    weight: 4.0
+    cap_per_1k: 0.8
+    match_type: "regex_list"
+    patterns:
+      - '\bnot\s+(?:just|merely|only|simply|about)\b[^.!?\n]{2,90}[,;—–:-]\s*(?:it\s+is|it''s|but|rather|instead|they\s+are)\b'
+      - '\bisn''t\b[^.!?\n]{2,70}[.!?;—–-]\s*it(?:\s+is|''s)\b'
+      - '\b(?:it\s+is|it''s)\s+not\b[^.!?\n]{2,70}[,;—–-]\s*(?:it\s+is|it''s|but)\b'
+      - '\bnever\s+[a-z0-9\s''-]{2,40}[,;—–-]\s*always\b'
+    prescription: "State the positive claim directly instead of clearing a 'Not X, but Y' binary setup."
+
+  - id: "S-02"
+    category: "Syntactic Crutches"
+    name: "Negative Preamble ('This piece will not...')"
+    severity: "High"
+    weight: 4.5
+    cap_per_1k: 0.2
+    match_type: "regex_list"
+    patterns:
+      - '\bthis\s+(?:chapter|article|essay|section|guide|post|piece|report)\s+(?:will\s+not|won''t|does\s+not|doesn''t|is\s+not|isn''t)\b'
+      - '\bwe\s+are\s+not\s+here\s+to\b[^.!?\n]{2,80}\.\s*instead,'
+    prescription: "Cut the meta-disclaimer preamble and open directly with the core argument or concrete scene."
+
+  - id: "S-03"
+    category: "Syntactic Crutches"
+    name: "Rule-of-Three Cadence Loops"
+    severity: "Medium"
+    weight: 2.0
+    cap_per_1k: 1.5
+    match_type: "regex_list"
+    patterns:
+      - '\b[a-z]+(?:ly|ing|ed|ive|al|ic|ous|ful),\s+[a-z]+(?:ly|ing|ed|ive|al|ic|ous|ful),\s+and\s+[a-z]+(?:ly|ing|ed|ive|al|ic|ous|ful)\b'
+      - '\b(?:clear|fast|simple|clean|sharp|bold|smart|quiet|deep|strong|true|real),\s+[a-z]+,\s+and\s+[a-z]+\b'
+    prescription: "Break repetitive 3-item singsong triads into 1–2 concrete specifics."
+
+  - id: "S-04"
+    category: "Syntactic Crutches"
+    name: "Participle-Tail Pileups (', quietly draining...')"
+    severity: "High"
+    weight: 3.0
+    cap_per_1k: 1.2
+    match_type: "regex_list"
+    patterns:
+      - '[,—–]\s*(?:quietly|silently|effectively|ultimately|gradually|steadily|slowly|constantly|inadvertently)?\s*(?:ensuring|highlighting|underscoring|creating|leaving|draining|eroding|shaping|transforming|paving|fostering|reinforcing|driving|revealing|demonstrating|signaling|reflecting|enabling|unlocking|bolstering)\b'
+    prescription: "Split trailing '-ing' commentary clauses into a clean second sentence or cut the redundant gloss."
+
+  - id: "S-05"
+    category: "Syntactic Crutches"
+    name: "Throat-Clearing Signposting"
+    severity: "Medium"
+    weight: 2.5
+    cap_per_1k: 0.5
+    match_type: "phrase_list"
+    terms:
+      - "in this section, we will"
+      - "in this article, we will"
+      - "in this chapter, we will"
+      - "now let us turn our attention"
+      - "let's turn our attention to"
+      - "as we saw earlier"
+      - "as mentioned previously"
+      - "it is worth noting that"
+      - "it's worth noting that"
+      - "it is important to note that"
+      - "let's dive in"
+      - "let's dive into"
+      - "let's unpack"
+      - "here's the kicker"
+      - "in today's fast-paced"
+      - "in an era of"
+      - "in a world where"
+    prescription: "Delete lecture-style signposting and start straight with the substantive point."
+
+  - id: "S-06"
+    category: "Syntactic Crutches"
+    name: "Staccato 'Mic-Drop' 1-Line Paragraphs"
+    severity: "Medium"
+    weight: 2.5
+    cap_per_1k: 1.0
+    match_type: "structural"
+    structural_key: "staccato_mic_drop"
+    prescription: "Merge frequent 1-sentence dramatic micro-paragraphs (<=8 words) into surrounding prose."
+
+  - id: "S-07"
+    category: "Syntactic Crutches"
+    name: "Negative-First Paragraph Openers"
+    severity: "Medium"
+    weight: 2.0
+    cap_per_1k: 1.2
+    match_type: "structural"
+    structural_key: "negative_first_openers"
+    prescription: "Avoid repeatedly opening paragraphs by stating what something is NOT; lead with what IS true."
+
+  - id: "S-08"
+    category: "Syntactic Crutches"
+    name: "Symmetrical Antithesis ('Without X; with it, Y')"
+    severity: "High"
+    weight: 4.0
+    cap_per_1k: 0.0
+    match_type: "regex_list"
+    patterns:
+      - '\bwithout\s+[^.;!?\n]{2,65};\s*with\s+(?:it|them|that|this)\b'
+      - '\bwith\s+[^.;!?\n]{2,65};\s*without\s+(?:it|them|that|this)\b'
+    prescription: "Rewrite symmetrical semicolon mirror clauses into one plain, direct statement."
+
+  - id: "S-09"
+    category: "Syntactic Crutches"
+    name: "Announcer / Tour-Guide Lead-Ins"
+    severity: "Medium"
+    weight: 2.5
+    cap_per_1k: 0.8
+    match_type: "regex_list"
+    patterns:
+      - '\bthis\s+is\s+where\b'
+      - '\bthat\s+is\s+where\b'
+      - '\bhere\s+is\s+where\b'
+      - '\bthree\s+(?:key|core|final|main|critical)\s+(?:factors|shifts|forces|lessons|pillars|trends)\s+(?:shape|drive|define)\b'
+    prescription: "Cut the announcer setup ('This is where...') and state the actual mechanism directly."
+
+  # ==================== 2. ADVERBS & INTENSIFIERS ====================
+  - id: "W-01"
+    category: "Adverbs & Intensifiers"
+    name: "The 'Quietly / Silently' Addiction"
+    severity: "High"
+    weight: 3.5
+    cap_per_1k: 0.8
+    match_type: "word_list"
+    terms:
+      - "quietly"
+      - "silently"
+      - "subtly"
+      - "quiet"
+    prescription: "Delete the adverb and let a concrete verb carry the weight."
+
+  - id: "W-02"
+    category: "Adverbs & Intensifiers"
+    name: "Inflated Scale Adjectives & Adverbs"
+    severity: "High"
+    weight: 2.5
+    cap_per_1k: 1.0
+    match_type: "word_list"
+    terms:
+      - "massive"
+      - "massively"
+      - "staggering"
+      - "immense"
+      - "vast"
+      - "monumental"
+      - "relentless"
+      - "relentlessly"
+      - "brutally"
+      - "sheer"
+      - "unprecedented"
+      - "paramount"
+    prescription: "Replace inflated scale adjectives with an actual figure, timeframe, or concrete fact."
+
+  - id: "W-03"
+    category: "Adverbs & Intensifiers"
+    name: "Frictionless Magic & Filler Adverbs"
+    severity: "High"
+    weight: 3.0
+    cap_per_1k: 0.6
+    match_type: "word_list"
+    terms:
+      - "seamlessly"
+      - "effortlessly"
+      - "fundamentally"
+      - "dramatically"
+      - "drastically"
+      - "incredibly"
+      - "exceptionally"
+      - "profoundly"
+      - "ultimately"
+      - "essentially"
+      - "merely"
+      - "moreover"
+      - "furthermore"
+      - "additionally"
+      - "consequently"
+    prescription: "Cut generic filler/transition adverbs; state what actually happens."
+
+  - id: "W-04"
+    category: "Adverbs & Intensifiers"
+    name: "Melodramatic 'A Single' & Theatrical Modifiers"
+    severity: "Medium"
+    weight: 2.0
+    cap_per_1k: 0.8
+    match_type: "phrase_list"
+    terms:
+      - "before a single"
+      - "not a single"
+      - "a single line"
+      - "a single word"
+      - "a single dollar"
+      - "a single rupee"
+      - "blindly"
+      - "at its core"
+      - "at the end of the day"
+    prescription: "Trim theatrical intensifiers ('before a single...', 'blindly', 'at its core') for calmer authority."
+
+  # ==================== 3. VERBS & METAPHORS ====================
+  - id: "V-01"
+    category: "Verbs & Metaphors"
+    name: "High-Frequency AI Cliché Verbs"
+    severity: "High"
+    weight: 4.5
+    cap_per_1k: 0.0
+    match_type: "word_list"
+    terms:
+      - "delve"
+      - "delves"
+      - "delving"
+      - "delved"
+      - "forge"
+      - "forged"
+      - "forging"
+      - "unpack"
+      - "unpacks"
+      - "unpacking"
+      - "unpacked"
+      - "navigate"
+      - "navigating"
+      - "harness"
+      - "harnessing"
+      - "unlock"
+      - "unlocks"
+      - "unlocking"
+      - "illuminate"
+      - "illuminates"
+      - "demystify"
+      - "elevate"
+      - "elevates"
+      - "spearhead"
+      - "foster"
+      - "fostering"
+      - "bolster"
+      - "underscore"
+      - "underscores"
+      - "underscoring"
+      - "leverage"
+      - "leveraging"
+    prescription: "Replace zero-tolerance AI cliché verbs with plain verbs (built, examine, use, handle, show)."
+
+  - id: "V-02"
+    category: "Verbs & Metaphors"
+    name: "The 'Sitting Inside / Sits At' Spatial Crutch"
+    severity: "Medium"
+    weight: 2.0
+    cap_per_1k: 0.8
+    match_type: "regex_list"
+    patterns:
+      - '\bsit(?:s|ting)?\s+(?:inside|at\s+the\s+heart|at\s+the\s+center|at\s+the\s+core|at\s+the\s+intersection|beneath|behind)\b'
+    prescription: "Replace the 'sits inside / at the heart of' spatial tic with a direct active verb."
+
+  - id: "V-03"
+    category: "Verbs & Metaphors"
+    name: "Scripted Stage Directions"
+    severity: "Medium"
+    weight: 2.5
+    cap_per_1k: 0.5
+    match_type: "regex_list"
+    patterns:
+      - '\bpause\s+(?:and|for\s+a\s+(?:moment|second))\b'
+      - '\bpicture\s+this\s*[:—–-]'
+      - '\bimagine\s+for\s+a\s+(?:moment|second)\b'
+      - '\bthink\s+about\s+that\s+for\s+a\s+(?:moment|second)\b'
+    prescription: "Drop scripted conversational stage directions and go straight to the question or example."
+
+  # ==================== 4. NOUNS & ABSTRACT FLUFF ====================
+  - id: "N-01"
+    category: "Abstract Fluff"
+    name: "Grandiose Buzzword Nouns"
+    severity: "High"
+    weight: 4.0
+    cap_per_1k: 0.4
+    match_type: "word_list"
+    terms:
+      - "tapestry"
+      - "beacon"
+      - "testament"
+      - "game-changer"
+      - "bedrock"
+      - "paradigm"
+      - "interplay"
+      - "landscape"
+      - "ecosystem"
+      - "machinery"
+      - "linchpin"
+      - "cornerstone"
+      - "myriad"
+      - "plethora"
+      - "synergy"
+      - "crucible"
+    prescription: "Name the concrete entity, system, or mechanism instead of using grandiose buzzword nouns."
+
+  - id: "N-02"
+    category: "Abstract Fluff"
+    name: "Stock Metaphor Clichés"
+    severity: "Medium"
+    weight: 3.0
+    cap_per_1k: 0.2
+    match_type: "phrase_list"
+    terms:
+      - "double-edged sword"
+      - "two sides of the same coin"
+      - "crystal ball"
+      - "north star"
+      - "silver bullet"
+      - "wake-up call"
+      - "living, breathing"
+      - "tip of the iceberg"
+      - "perfect storm"
+      - "silent killer"
+      - "elephant in the room"
+    prescription: "Cut worn-out stock idioms or replace with an original, domain-specific comparison."
+
+  # ==================== 5. PUNCTUATION & RHYTHM ====================
+  - id: "P-01"
+    category: "Punctuation & Rhythm"
+    name: "Em-Dash (—) Overuse"
+    severity: "High"
+    weight: 2.5
+    cap_per_1k: 4.0
+    match_type: "structural"
+    structural_key: "em_dash_overuse"
+    prescription: "Keep em-dashes <= 4 per 1,000 words and avoid 2+ em-dashes in one sentence; use periods, commas, or parentheses."
+
+  - id: "P-02"
+    category: "Punctuation & Rhythm"
+    name: "Rhetorical Q&A Ping-Pong ('Why? Because... / The catch?')"
+    severity: "Medium"
+    weight: 2.5
+    cap_per_1k: 0.8
+    match_type: "regex_list"
+    patterns:
+      - '\b(?:why|how)\?\s*(?:because|simple|the\s+answer)\b'
+      - '\bthe\s+(?:catch|result|verdict|twist|truth|problem|irony|takeaway|bottom\s+line)\?\s+[A-Z]'
+      - '\bsound\s+familiar\?'
+    prescription: "Replace self-asked Q&A ping-pong with calm, declarative explanation."
+
+  - id: "P-03"
+    category: "Punctuation & Rhythm"
+    name: "Bold-Lead Bullet Stacks"
+    severity: "High"
+    weight: 3.5
+    cap_per_1k: 0.8
+    match_type: "structural"
+    structural_key: "bold_lead_bullet_stacks"
+    prescription: "Melt consecutive '**Bold Lead:** explanation' bullet blocks into connected prose unless a true checklist."
+
+  - id: "P-04"
+    category: "Punctuation & Rhythm"
+    name: "Wise-Sage / Fortune-Cookie Section Closers"
+    severity: "Medium"
+    weight: 2.5
+    cap_per_1k: 0.5
+    match_type: "structural"
+    structural_key: "fortune_cookie_closers"
+    prescription: "End sections on a concrete takeaway or natural transition rather than manufactured aphorisms ('X fades; Y endures.')."

@@ -1,0 +1,45 @@
+# ==============================================================================
+# ProseLens — Strict Security & Workspace .gitignore
+# Prevents API keys, unpublished manuscripts, and local audit outputs from
+# ever being committed to GitHub.
+# ==============================================================================
+
+# --- Secrets & Environment Variables (NEVER COMMIT) ---
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.secret
+secrets.json
+credentials.json
+
+# --- User Manuscripts & Generated Reports ---
+input/*
+!input/.gitkeep
+output/*
+!output/.gitkeep
+
+# --- Python Runtime & Virtual Environments ---
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Temporary Word / Excel Lock Files ---
+~$*.docx
+~$*.xlsx
+*.tmp
+
+# --- OS & Editor Noise ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/tasks.json
