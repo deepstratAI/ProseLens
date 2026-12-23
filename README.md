@@ -2,6 +2,7 @@
 
 **Hybrid AI-Slop & Stylometric Forensics Engine for `.docx` Manuscripts**
 
+[![Tests](https://github.com/deepstratAI/ProseLens/actions/workflows/tests.yml/badge.svg)](https://github.com/deepstratAI/ProseLens/actions/workflows/tests.yml)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-1B365D.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-27AE60.svg)](LICENSE)
 [![Mode: Hybrid & Offline](https://img.shields.io/badge/Mode-Hybrid%20%7C%20100%25%20Offline-2C5282.svg)](#hybrid-vs-offline-mode)
@@ -69,10 +70,13 @@ All 22 universal patterns live in [`rules/universal_slop_rules.yaml`](rules/univ
 
 ### 1. Clone & Create Virtual Environment
 ```bash
-git clone https://github.com/deepstratai/ProseLens.git
+git clone https://github.com/deepstratAI/ProseLens.git
 cd ProseLens
 
 python -m venv .venv
+
+# Windows Command Prompt (cmd):
+.venv\Scripts\activate.bat
 # Windows PowerShell:
 .venv\Scripts\Activate.ps1
 # macOS / Linux:
@@ -83,6 +87,9 @@ pip install -r requirements.txt
 
 ### 2. Configure API Key (Optional — Required Only for Hybrid Mode)
 ```bash
+# Windows cmd:
+copy .env.example .env
+# PowerShell / macOS / Linux:
 cp .env.example .env
 ```
 Open `.env` and add your Google AI Studio key:
@@ -114,7 +121,9 @@ python scripts/run_detector.py path/to/my_article.docx
 
 ## The 5-Tab Excel Audit Report
 
-Every scanned `.docx` produces `output/<filename>_ProseLens_Audit.xlsx` containing:
+Every scanned `.docx` produces `output/<filename>_ProseLens_Audit.xlsx`:
+
+![ProseLens Executive Dashboard Preview](docs/assets/dashboard_preview.png)
 
 1. **`1_Executive_Dashboard`** — KPI strip (`Overall Risk Index`, `% Human Written`, `% AI-Written Proper`, `% AI-Written Slop`, scope & breach counts), live formula 3-bucket summary table, 5-dimension risk profile table, and **3 native Excel charts** (3-Bucket Word Share Pie, 5-Dimension Risk Bar, and Section-by-Section Risk Timeline).
 2. **`2_Section_Scorecard`** — Section-by-section metrics (`Burstiness CV`, `Para CV`, `MATTR`, `Compression`, `Em-Dash/1k`, `Slop Density/1k`), `Predictability (1–5)`, `Substance (1–5)`, color-scale heatmaps, and evidence rationale.
